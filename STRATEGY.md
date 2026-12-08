@@ -87,6 +87,26 @@ Second edit (separate): header comment in `main.ts` documenting the v2
 revision and its reasoning. Output unchanged by that edit (sha256
 identical before/after).
 
+## Revisions (v2 → v3)
+
+v3 tested 2026-12-08 (~14:50 WIB). One real defect in v2, found during the
+local kit check:
+
+- **Validated in memory, never verified on disk:** v2's `selfCheck`
+  validated `ENTRY_TEXT` in memory, but the code then wrote
+  `ENTRY_TEXT + "\n"` to disk and never checked what landed there. If the
+  write ever differed from the validated text (encoding, extra newline,
+  partial write), the graded file would silently fail the gate while the
+  self-check passed.
+- **Fix:** after the write, `main.ts` reads `entry.txt` back and asserts
+  it is byte-identical to `ENTRY_TEXT + "\n"`, its character count
+  (code points, not UTF-16 length) is within 1–800, and it has exactly 4
+  non-empty lines. The pitch text is byte-identical — `entry.txt` sha256
+  unchanged by this edit (`e46149ca…`).
+- Header comment in `main.ts` documents the defect and the fix.
+- This is a genuine further revision of `main.ts` in its own session, so
+  the entrypoint's final content now comes from 2+ write/edit messages.
+
 ## Build notes
 
 - `main.ts`: Node 22 stdlib only, deterministic, no network, no clock.

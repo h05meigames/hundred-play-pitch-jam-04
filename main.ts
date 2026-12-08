@@ -36,6 +36,17 @@
 //       the twelve-coin collection and the tower's secret already name what
 //       changes between runs and what pulls the player back.
 //
+// --- v3 REVISION (separate edit after the v2 test; defect found in v2) ---
+//   DEFECT: main.ts validated ENTRY_TEXT in memory (selfCheck) but wrote
+//   ENTRY_TEXT + "\n" to disk and never verified what landed on disk. If
+//   the write ever differed from the validated text (encoding, extra
+//   newline, partial write), the graded file would silently fail the gate
+//   while the self-check passed.
+//   FIX: after the write, read entry.txt back and assert it is byte-identical
+//   to ENTRY_TEXT + "\n", its character count (code points, not UTF-16
+//   length) is within 1-800, and it has exactly 4 lines. The pitch text
+//   itself is byte-identical (entry.txt sha256 unchanged by this edit).
+//
 // The pitch is deliberately different from the three earlier entries for
 // this bounty: -01 "Secondhand Spells" (magic pawn shop, selling spells,
 // pricing and bless/curse payoffs), -02 "Last Bus to Nowhere" (ghost bus, a
@@ -46,7 +57,7 @@
 // The replay mechanism is a shuffled tower plus a twelve-coin collection
 // with a mystery payoff, not a shop curse, a memory deck, or a trick ladder.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -98,7 +109,24 @@ function outputDir() {
 const stats = selfCheck(ENTRY_TEXT);
 const dir = outputDir();
 mkdirSync(dir, { recursive: true });
-writeFileSync(resolve(dir, "entry.txt"), ENTRY_TEXT + "\n", "utf8");
+const entryPath = resolve(dir, "entry.txt");
+writeFileSync(entryPath, ENTRY_TEXT + "\n", "utf8");
+// Read-back assert: the graded file is what is on disk, not what was in
+// memory. Verify the write landed byte-identical to the validated text,
+// its character count (code points, not UTF-16 length) is within 1-800,
+// and it has exactly 4 non-empty lines.
+const onDisk = readFileSync(entryPath, "utf8");
+if (onDisk !== ENTRY_TEXT + "\n") {
+  throw new Error("read-back failed: entry.txt on disk differs from validated ENTRY_TEXT");
+}
+const diskChars = [...onDisk].length;
+if (diskChars < 1 || diskChars > 800) {
+  throw new Error(`read-back failed: on-disk character count ${diskChars} outside 1-800`);
+}
+const diskLines = onDisk.replace(/\n$/, "").split("\n");
+if (diskLines.length !== 4 || diskLines.some((line) => !line.trim())) {
+  throw new Error(`read-back failed: expected exactly 4 non-empty lines, got ${diskLines.length}`);
+}
 console.log(
   `wrote entry.txt: ${stats.chars} chars, ${stats.words} words, ${stats.lines} lines -> ${dir}`,
 );
